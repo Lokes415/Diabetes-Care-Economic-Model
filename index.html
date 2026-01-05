@@ -1,0 +1,560 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Diabetes Care: Integrated Economic Model</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;800&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            /* UNIFIED THEME: White, Blue, Orange */
+            --bg-body: #f1f5f9;       /* Light Slate Grey */
+            --bg-card: #ffffff;       /* Pure White */
+            --bg-sidebar: #0f172a;    /* Deep Navy for Nav */
+            
+            --primary: #2563eb;       /* Royal Blue */
+            --primary-light: #dbeafe; /* Light Blue BG */
+            
+            --accent: #f97316;        /* Bright Orange */
+            --accent-light: #ffedd5;  /* Light Orange BG */
+            
+            --text-main: #1e293b;     /* Slate 800 */
+            --text-muted: #64748b;    /* Slate 500 */
+            --border: #e2e8f0;
+        }
+
+        body { font-family: 'Inter', sans-serif; background-color: var(--bg-body); color: var(--text-main); margin: 0; display: flex; height: 100vh; overflow: hidden; }
+
+        /* --- LAYOUT --- */
+        .sidebar {
+            width: 260px;
+            background: var(--bg-sidebar);
+            color: white;
+            display: flex;
+            flex-direction: column;
+            padding: 20px;
+            flex-shrink: 0;
+            box-shadow: 4px 0 10px rgba(0,0,0,0.1);
+            z-index: 10;
+        }
+
+        .main-content {
+            flex-grow: 1;
+            padding: 30px;
+            overflow-y: auto;
+            position: relative;
+        }
+
+        /* --- NAVIGATION --- */
+        .brand { font-size: 20px; font-weight: 800; color: white; margin-bottom: 40px; border-bottom: 2px solid var(--primary); padding-bottom: 15px; }
+        .brand span { color: var(--accent); }
+
+        .nav-btn {
+            background: transparent;
+            border: none;
+            color: #94a3b8;
+            text-align: left;
+            padding: 15px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            border-radius: 8px;
+            margin-bottom: 10px;
+            transition: all 0.3s;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        
+        .nav-btn:hover { background: rgba(255,255,255,0.05); color: white; }
+        .nav-btn.active { background: var(--primary); color: white; box-shadow: 0 4px 12px rgba(37, 99, 235, 0.4); }
+
+        /* --- DASHBOARD SECTIONS --- */
+        .dashboard-view { display: none; animation: fadeIn 0.4s ease-in-out; }
+        .dashboard-view.active-view { display: block; }
+
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+        /* --- COMMON UI COMPONENTS --- */
+        .header-section { margin-bottom: 25px; display: flex; justify-content: space-between; align-items: flex-end; }
+        h1 { margin: 0; font-size: 26px; color: var(--text-main); letter-spacing: -0.5px; }
+        .subtitle { color: var(--text-muted); font-size: 14px; margin-top: 5px; }
+        
+        .card { background: var(--bg-card); border-radius: 12px; border: 1px solid var(--border); box-shadow: 0 2px 4px rgba(0,0,0,0.02); padding: 20px; margin-bottom: 20px; }
+        
+        .section-title { 
+            font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; 
+            color: var(--primary); margin-bottom: 15px; border-left: 4px solid var(--accent); padding-left: 10px; 
+        }
+
+        .controls-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 20px; margin-bottom: 20px; }
+        
+        .control-panel { background: #f8fafc; padding: 20px; border-radius: 10px; border: 1px solid var(--border); }
+        
+        .metric-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; margin-bottom: 25px; }
+        .metric-grid.four-col { grid-template-columns: repeat(4, 1fr); }
+
+        .kpi-card { text-align: center; transition: transform 0.2s; position: relative; overflow: hidden; }
+        .kpi-card:hover { transform: translateY(-3px); border-color: var(--primary); }
+        .kpi-card::before { content: ''; position: absolute; top: 0; left: 0; width: 100%; height: 4px; background: var(--primary); }
+        .kpi-card.accent::before { background: var(--accent); }
+        
+        .kpi-label { font-size: 11px; font-weight: 700; text-transform: uppercase; color: var(--text-muted); margin-bottom: 5px; }
+        .kpi-value { font-size: 24px; font-weight: 800; color: var(--text-main); }
+        .kpi-sub { font-size: 12px; color: var(--text-muted); }
+
+        /* Inputs */
+        input[type=range] { width: 100%; accent-color: var(--primary); cursor: pointer; }
+        input[type=number] { padding: 6px 10px; border: 1px solid var(--border); border-radius: 6px; width: 70px; text-align: right; font-weight: 600; color: var(--primary); outline: none; }
+        input[type=number]:focus { border-color: var(--primary); box-shadow: 0 0 0 3px var(--primary-light); }
+
+        /* Charts */
+        .chart-wrapper { height: 320px; position: relative; }
+        .split-layout { display: grid; grid-template-columns: 2fr 1fr; gap: 25px; }
+
+        /* Toggle Buttons */
+        .btn-group { display: flex; justify-content: center; gap: 5px; margin-bottom: 15px; }
+        .btn-toggle { 
+            padding: 6px 16px; border: 1px solid var(--primary); background: white; color: var(--primary); 
+            border-radius: 20px; cursor: pointer; font-size: 13px; font-weight: 600; transition: 0.2s; 
+        }
+        .btn-toggle:hover { background: var(--primary-light); }
+        .btn-toggle.active { background: var(--primary); color: white; }
+
+        /* Helper styles for Total Cost Sidebar Integration */
+        .insight-box { background: var(--bg-sidebar); color: white; border-radius: 10px; padding: 20px; height: fit-content; }
+        select { width: 100%; padding: 10px; background: #1e293b; color: white; border: 1px solid #334155; border-radius: 6px; margin: 10px 0; }
+    </style>
+</head>
+<body>
+
+    <div class="sidebar">
+        <div class="brand">Diabetes<span>Care</span><div style="font-size:11px; color:#94a3b8; font-weight:400;">Cost Intelligence Unit</div></div>
+        
+        <button class="nav-btn active" onclick="switchView('pharmacy', this)">
+            <span>💊</span> Pharmacy Formulary
+        </button>
+        <button class="nav-btn" onclick="switchView('totalcost', this)">
+            <span>📊</span> Total Cost of Care
+        </button>
+    </div>
+
+    <div class="main-content">
+
+        <div id="view-pharmacy" class="dashboard-view active-view">
+            <div class="header-section">
+                <div>
+                    <h1>Formulary & Drug Cost Analyzer</h1>
+                    <div class="subtitle">Optimize OHA (Oral Hypoglycemic Agent) mix to control pharmacy spend.</div>
+                </div>
+                <div style="text-align:right;">
+                    <div class="kpi-label">Current Configuration</div>
+                    <div style="font-weight:bold; color:var(--primary);">Monthly Focus</div>
+                </div>
+            </div>
+
+            <div class="controls-grid">
+                <div class="control-panel">
+                    <div class="section-title">Cohort Parameters</div>
+                    
+                    <div style="margin-bottom: 15px;">
+                        <div style="display:flex; justify-content:space-between; margin-bottom:5px;">
+                            <span class="kpi-label">Diabetic Population</span>
+                            <input type="number" id="ph-popInput" value="20000">
+                        </div>
+                        <input type="range" id="ph-popSlider" min="1000" max="100000" step="100" value="20000">
+                    </div>
+
+                    <div style="margin-bottom: 15px;">
+                        <div style="display:flex; justify-content:space-between; margin-bottom:5px;">
+                            <span class="kpi-label">Adherence Rate (%)</span>
+                            <input type="number" id="ph-adhInput" value="100" max="100">
+                        </div>
+                        <input type="range" id="ph-adhSlider" min="0" max="100" value="100">
+                    </div>
+
+                    <div>
+                        <div style="display:flex; justify-content:space-between; margin-bottom:5px;">
+                            <span class="kpi-label">Market Price Hike (%)</span>
+                            <input type="number" id="ph-priceAdjInput" value="0" style="color:var(--accent);">
+                        </div>
+                        <input type="range" id="ph-priceAdjSlider" min="-20" max="50" value="0" style="accent-color:var(--accent);">
+                    </div>
+                </div>
+
+                <div class="control-panel">
+                    <div class="section-title">OHA Treatment Mix (%)</div>
+                    <div style="display:flex; justify-content:space-around; align-items:center; height:100px;">
+                        <div style="text-align:center;">
+                            <span class="kpi-label" style="display:block;">Metformin</span>
+                            <input type="number" id="ph-propMet" value="40" style="width:60px;">
+                        </div>
+                        <div style="text-align:center;">
+                            <span class="kpi-label" style="display:block;">Glipizide</span>
+                            <input type="number" id="ph-propGlip" value="40" style="width:60px;">
+                        </div>
+                        <div style="text-align:center;">
+                            <span class="kpi-label" style="display:block;">Combination</span>
+                            <input type="number" id="ph-propComb" value="20" style="width:60px; color:var(--accent);">
+                        </div>
+                    </div>
+                    <div id="ph-sumWarning" style="color:var(--accent); font-weight:bold; font-size:12px; text-align:center; display:none; margin-top:10px;">
+                        ⚠ Total must equal 100% (Current: <span id="ph-currentSum">100</span>%)
+                    </div>
+                </div>
+            </div>
+
+            <div class="metric-grid">
+                <div class="card kpi-card">
+                    <div class="kpi-label">Metformin Avg Cost</div>
+                    <div class="kpi-value" id="ph-p-met">₹80.10</div>
+                    <div class="kpi-sub">Per Patient / Mo</div>
+                </div>
+                <div class="card kpi-card">
+                    <div class="kpi-label">Glipizide Avg Cost</div>
+                    <div class="kpi-value" id="ph-p-glip">₹27.96</div>
+                    <div class="kpi-sub">Per Patient / Mo</div>
+                </div>
+                <div class="card kpi-card accent">
+                    <div class="kpi-label">Combination Avg Cost</div>
+                    <div class="kpi-value" id="ph-p-comb" style="color:var(--accent);">₹42.90</div>
+                    <div class="kpi-sub">Per Patient / Mo</div>
+                </div>
+            </div>
+
+            <div class="metric-grid">
+                <div class="card kpi-card" style="background:var(--primary-light); border-color:var(--primary);">
+                    <div class="kpi-label" style="color:var(--primary);">Total Monthly Budget</div>
+                    <div class="kpi-value" id="ph-m-monthly" style="color:var(--primary);">₹0</div>
+                </div>
+                <div class="card kpi-card">
+                    <div class="kpi-label">Total Annual Budget</div>
+                    <div class="kpi-value" id="ph-m-annual">₹0</div>
+                </div>
+                <div class="card kpi-card">
+                    <div class="kpi-label">Active OHA Patients</div>
+                    <div class="kpi-value" id="ph-m-oha-count">12,400</div>
+                    <div class="kpi-sub">Based on Population Input</div>
+                </div>
+            </div>
+
+            <div class="controls-grid" style="grid-template-columns: 1fr 1fr;">
+                <div class="card">
+                    <div class="section-title">Formulary Distribution</div>
+                    <div class="chart-wrapper"><canvas id="phPieChart"></canvas></div>
+                </div>
+                <div class="card">
+                    <div class="section-title">Cost Impact Analysis</div>
+                    <div class="btn-group">
+                        <button class="btn-toggle active" id="ph-btnMonthly">Monthly</button>
+                        <button class="btn-toggle" id="ph-btnAnnual">Annual</button>
+                    </div>
+                    <div class="chart-wrapper"><canvas id="phBarChart"></canvas></div>
+                </div>
+            </div>
+        </div>
+
+        <div id="view-totalcost" class="dashboard-view">
+            <div class="header-section">
+                <div>
+                    <h1>Population Health & Economic Impact</h1>
+                    <div class="subtitle">Holistic view of pharmacy spend vs. medical risk reduction.</div>
+                </div>
+            </div>
+
+            <div class="split-layout">
+                <div>
+                    <div class="card" style="background: #f8fafc;">
+                        <div class="controls-grid" style="margin-bottom:0;">
+                            <div>
+                                <div class="section-title">Patient Parameters</div>
+                                <div style="margin-bottom:10px;">
+                                    <span class="kpi-label">Population: <span id="tc-popVal">20,000</span></span>
+                                    <input type="range" id="tc-popSlider" min="1000" max="100000" step="500" value="20000">
+                                </div>
+                                <div>
+                                    <span class="kpi-label">Adherence Rate: <span id="tc-adhVal">80</span>%</span>
+                                    <input type="range" id="tc-adhSlider" min="0" max="100" value="80">
+                                </div>
+                            </div>
+                            <div>
+                                <div class="section-title">Financial Assumptions</div>
+                                <span class="kpi-label">Annual Hospitalization Cost/Patient</span>
+                                <input type="number" id="tc-compInput" value="12000" style="width:100%; margin-top:5px;">
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="metric-grid four-col">
+                        <div class="card kpi-card" id="tc-card-pharmacy">
+                            <div class="kpi-label">Net Pharmacy Spend</div>
+                            <div class="kpi-value" id="tc-m-pharmacy">₹0</div>
+                        </div>
+                        <div class="card kpi-card accent" id="tc-card-medical">
+                            <div class="kpi-label">Medical Risk Exposure</div>
+                            <div class="kpi-value" id="tc-m-medical" style="color:var(--accent);">₹0</div>
+                        </div>
+                        <div class="card kpi-card" id="tc-card-total" style="background:var(--primary); border-color:var(--primary);">
+                            <div class="kpi-label" style="color:white; opacity:0.8;">Total System Budget</div>
+                            <div class="kpi-value" id="tc-m-total" style="color:white;">₹0</div>
+                        </div>
+                        <div class="card kpi-card" id="tc-card-savings">
+                            <div class="kpi-label">System ROI / Impact</div>
+                            <div class="kpi-value" id="tc-m-saving" style="color:#10b981;">₹0</div>
+                        </div>
+                    </div>
+
+                    <div class="controls-grid">
+                        <div class="card">
+                            <div class="section-title">Budget Distribution</div>
+                            <div class="chart-wrapper"><canvas id="tcPieChart"></canvas></div>
+                        </div>
+                        <div class="card">
+                            <div class="section-title">Adherence vs. Expense Trend</div>
+                            <div class="chart-wrapper"><canvas id="tcLineChart"></canvas></div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="insight-box">
+                    <div class="section-title" style="color:var(--accent);">Strategic Insights</div>
+                    <p class="kpi-label" style="color:#94a3b8;">Select Scenario:</p>
+                    <select id="tc-insightSelector">
+                        <option value="adh">Impact of Adherence</option>
+                        <option value="mix">Pharmacy vs Medical Mix</option>
+                        <option value="saving">System ROI Analysis</option>
+                        <option value="rebate">Rebate Calculator</option>
+                    </select>
+                    
+                    <div id="tc-insightContent" style="font-size:13px; line-height:1.6; margin-top:15px; color:#cbd5e1;"></div>
+
+                    <div id="tc-rebateSection" style="margin-top:20px; padding-top:15px; border-top:1px solid #334155; display:none;">
+                        <label class="kpi-label" style="color:#94a3b8;">Negotiated Rebate (%)</label>
+                        <input type="number" id="tc-rebatePct" value="15" style="width:100%; margin-top:5px; background:#334155; color:white; border:none;">
+                        <div style="margin-top:15px;">
+                            <label class="kpi-label" style="color:#94a3b8;">Net Monthly Cost/Patient</label>
+                            <div id="tc-netCostVal" style="font-size:24px; color:var(--accent); font-weight:bold;">₹127.50</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+<script>
+    // --- GLOBAL SETTINGS ---
+    Chart.defaults.font.family = "'Inter', sans-serif";
+    Chart.defaults.color = '#64748b';
+    const COLOR_BLUE = '#2563eb';
+    const COLOR_BLUE_LIGHT = '#93c5fd';
+    const COLOR_ORANGE = '#f97316';
+    const COLOR_TEAL = '#10b981';
+
+    // --- VIEW SWITCHING LOGIC ---
+    function switchView(viewName, btn) {
+        // Toggle Nav Buttons
+        document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+
+        // Toggle Views
+        document.querySelectorAll('.dashboard-view').forEach(v => v.classList.remove('active-view'));
+        document.getElementById('view-' + viewName).classList.add('active-view');
+    }
+
+    // --- DASHBOARD 1: PHARMACY LOGIC ---
+    let phPieChart, phBarChart, phMode = 'monthly';
+
+    function initPharmacy() {
+        const ctxPie = document.getElementById('phPieChart').getContext('2d');
+        phPieChart = new Chart(ctxPie, { 
+            type:'doughnut', 
+            data:{ 
+                labels:['Metformin','Glipizide','Combination'], 
+                datasets:[{ data:[40,40,20], backgroundColor:[COLOR_BLUE, COLOR_BLUE_LIGHT, COLOR_ORANGE], borderWidth:0 }] 
+            }, 
+            options:{ responsive:true, maintainAspectRatio:false, cutout:'70%', plugins:{ legend:{position:'right'} } } 
+        });
+
+        const ctxBar = document.getElementById('phBarChart').getContext('2d');
+        phBarChart = new Chart(ctxBar, { 
+            type:'bar', 
+            data:{ 
+                labels:['Metformin','Glipizide','Combination'], 
+                datasets:[{ label:'Cost Impact', data:[0,0,0], backgroundColor:[COLOR_BLUE, COLOR_BLUE_LIGHT, COLOR_ORANGE], borderRadius:4, barPercentage: 0.6 }] 
+            }, 
+            options:{ 
+                responsive:true, maintainAspectRatio:false, 
+                plugins:{ legend:{display:false} },
+                scales: { y: { beginAtZero: true, grid: { color: '#e2e8f0' } }, x: { grid: { display: false } } }
+            } 
+        });
+
+        // Listeners
+        const sync = (id1, id2) => {
+            document.getElementById(id1).oninput = function() { document.getElementById(id2).value = this.value; updatePhValues(); };
+            document.getElementById(id2).oninput = function() { document.getElementById(id1).value = this.value; updatePhValues(); };
+        };
+        sync('ph-popInput', 'ph-popSlider');
+        sync('ph-adhInput', 'ph-adhSlider');
+        sync('ph-priceAdjInput', 'ph-priceAdjSlider');
+
+        ['ph-propMet','ph-propGlip','ph-propComb'].forEach(id => document.getElementById(id).oninput = updatePhValues);
+
+        document.getElementById('ph-btnMonthly').onclick = function(){ phMode='monthly'; updatePhValues(); updateBtnState(this); };
+        document.getElementById('ph-btnAnnual').onclick = function(){ phMode='annual'; updatePhValues(); updateBtnState(this); };
+
+        updatePhValues();
+    }
+
+    function updateBtnState(btn) {
+        document.querySelectorAll('.btn-toggle').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+    }
+
+    function updatePhValues() {
+        const pop = parseInt(document.getElementById('ph-popInput').value) || 0;
+        const adh = (parseFloat(document.getElementById('ph-adhInput').value) || 0) / 100;
+        const adjPct = parseFloat(document.getElementById('ph-priceAdjInput').value) || 0;
+        const adj = 1 + (adjPct / 100);
+
+        const pM = (parseFloat(document.getElementById('ph-propMet').value)||0)/100;
+        const pG = (parseFloat(document.getElementById('ph-propGlip').value)||0)/100;
+        const pC = (parseFloat(document.getElementById('ph-propComb').value)||0)/100;
+
+        const sum = Math.round((pM + pG + pC) * 100);
+        const warning = document.getElementById('ph-sumWarning');
+        document.getElementById('ph-currentSum').innerText = sum;
+        warning.style.display = (sum !== 100) ? 'block' : 'none';
+
+        const cM = 80.1 * adj; 
+        const cG = 27.96 * adj; 
+        const cC = 42.9 * adj;
+
+        document.getElementById('ph-p-met').innerText = '₹'+cM.toFixed(2);
+        document.getElementById('ph-p-glip').innerText = '₹'+cG.toFixed(2);
+        document.getElementById('ph-p-comb').innerText = '₹'+cC.toFixed(2);
+
+        const oha = pop * 0.62;
+        const mM = (oha * pM) * cM * adh;
+        const mG = (oha * pG) * cG * adh;
+        const mC = (oha * pC) * cC * adh;
+        const multiplier = phMode === 'monthly' ? 1 : 12;
+
+        document.getElementById('ph-m-monthly').innerText = '₹'+Math.round(mM+mG+mC).toLocaleString();
+        document.getElementById('ph-m-annual').innerText = '₹'+Math.round((mM+mG+mC)*12).toLocaleString();
+        document.getElementById('ph-m-oha-count').innerText = Math.round(oha).toLocaleString();
+
+        phPieChart.data.datasets[0].data = [pM, pG, pC]; 
+        phPieChart.update('none');
+
+        phBarChart.data.datasets[0].data = [mM*multiplier, mG*multiplier, mC*multiplier];
+        phBarChart.update('none');
+    }
+
+    // --- DASHBOARD 2: TOTAL COST LOGIC ---
+    let tcPieChart, tcLineChart;
+
+    function initTotalCost() {
+        tcPieChart = new Chart(document.getElementById('tcPieChart'), {
+            type: 'doughnut',
+            data: { labels: ['Pharmacy Spend', 'Medical Risk'], datasets: [{ data: [0, 0], backgroundColor: [COLOR_BLUE, COLOR_ORANGE], borderWidth:0 }] },
+            options: { plugins: { legend: { position: 'bottom' } }, cutout: '70%', responsive: true, maintainAspectRatio: false }
+        });
+
+        tcLineChart = new Chart(document.getElementById('tcLineChart'), {
+            type: 'line',
+            data: { 
+                labels: [], 
+                datasets: [
+                    { label: 'Drug Spend', data: [], borderColor: COLOR_BLUE, tension: 0.3, pointBackgroundColor: COLOR_BLUE },
+                    { label: 'Medical Risk', data: [], borderColor: COLOR_ORANGE, tension: 0.3, pointBackgroundColor: COLOR_ORANGE }
+                ] 
+            },
+            options: { 
+                responsive: true, maintainAspectRatio: false,
+                scales: { y: { beginAtZero: true, grid: { color: '#e2e8f0' } }, x: { grid: { display: false } } },
+                plugins: { legend: { position: 'top', align: 'end' } }
+            }
+        });
+
+        const inputs = ['tc-popSlider', 'tc-adhSlider', 'tc-compInput', 'tc-insightSelector', 'tc-rebatePct'];
+        inputs.forEach(id => document.getElementById(id).oninput = updateTcValues);
+        updateTcValues();
+    }
+
+    function updateTcValues() {
+        const pop = parseInt(document.getElementById('tc-popSlider').value);
+        const adh = parseInt(document.getElementById('tc-adhSlider').value) / 100;
+        const annualHosp = parseInt(document.getElementById('tc-compInput').value);
+        const rebate = parseInt(document.getElementById('tc-rebatePct').value) / 100;
+        
+        // Base drug price assumption
+        const baseDrugPrice = 150; 
+        const netDrugPrice = baseDrugPrice * (1 - rebate);
+
+        document.getElementById('tc-popVal').innerText = pop.toLocaleString();
+        document.getElementById('tc-adhVal').innerText = (adh * 100).toFixed(0);
+        document.getElementById('tc-netCostVal').innerText = '₹' + netDrugPrice.toFixed(2);
+
+        const totalPharmacy = (pop * 0.62) * netDrugPrice * 12 * adh;
+        const totalMedical = pop * annualHosp * (1 - (adh * 0.8));
+        const totalSystem = totalPharmacy + totalMedical;
+        
+        // Hypothetical Baseline (if adherence was 50%)
+        const baseline = (pop * 0.62) * netDrugPrice * 12 * 0.5 + (pop * annualHosp * 0.6);
+        const savings = baseline - totalSystem;
+
+        document.getElementById('tc-m-pharmacy').innerText = '₹' + (totalPharmacy / 1000000).toFixed(1) + 'M';
+        document.getElementById('tc-m-medical').innerText = '₹' + (totalMedical / 1000000).toFixed(1) + 'M';
+        document.getElementById('tc-m-total').innerText = '₹' + (totalSystem / 1000000).toFixed(1) + 'M';
+        document.getElementById('tc-m-saving').innerText = (savings > 0 ? '+' : '') + '₹' + (savings / 1000000).toFixed(1) + 'M';
+
+        // Update Charts
+        tcPieChart.data.datasets[0].data = [totalPharmacy, totalMedical];
+        tcPieChart.update('none');
+
+        const labels = [0, 25, 50, 75, 100];
+        const drugTrend = labels.map(a => ((pop * 0.62) * netDrugPrice * 12 * (a/100)) / 1000000);
+        const medTrend = labels.map(a => (pop * annualHosp * (1 - ((a/100) * 0.8))) / 1000000);
+
+        tcLineChart.data.labels = labels.map(l => l + '%');
+        tcLineChart.data.datasets[0].data = drugTrend;
+        tcLineChart.data.datasets[1].data = medTrend;
+        tcLineChart.update('none');
+
+        updateTcInsights(adh, savings);
+    }
+
+    function updateTcInsights(adh, savings) {
+        const mode = document.getElementById('tc-insightSelector').value;
+        const content = document.getElementById('tc-insightContent');
+        const rebateDiv = document.getElementById('tc-rebateSection');
+        
+        // Reset highlights
+        document.querySelectorAll('.kpi-card').forEach(c => c.style.borderColor = '#e2e8f0');
+        rebateDiv.style.display = (mode === 'rebate') ? 'block' : 'none';
+
+        if(mode === 'adh') {
+            document.getElementById('tc-card-medical').style.borderColor = COLOR_ORANGE;
+            content.innerHTML = `<strong>Adherence Impact:</strong><br>At ${(adh*100).toFixed(0)}% adherence, you are actively reducing the "Medical Risk" bar. Note the inverse relationship in the Line Chart: as drug spend (Blue) rises slightly, risk cost (Orange) drops significantly.`;
+        } else if(mode === 'mix') {
+            document.getElementById('tc-card-pharmacy').style.borderColor = COLOR_BLUE;
+            content.innerHTML = `<strong>Budget Mix:</strong><br>Pharmacy is often viewed as a cost driver, but here it serves as a lever. It currently represents ${(parseFloat(document.getElementById('tc-m-pharmacy').innerText.replace('₹','').replace('M','')) / parseFloat(document.getElementById('tc-m-total').innerText.replace('₹','').replace('M','')) * 100).toFixed(1)}% of the total budget.`;
+        } else if(mode === 'saving') {
+            document.getElementById('tc-card-savings').style.borderColor = '#10b981';
+            content.innerHTML = `<strong>ROI Analysis:</strong><br>Your population health initiative is generating a system impact of <strong>₹${(Math.abs(savings)/1000000).toFixed(1)}M</strong> compared to an unmanaged baseline of 50% adherence.`;
+        } else {
+            content.innerHTML = `<strong>Rebate Modeling:</strong><br>Use the input below to see how Manufacturer Rebates lower the "Net Pharmacy Spend" without reducing clinical efficacy.`;
+        }
+    }
+
+    // --- INITIALIZATION ---
+    window.onload = function() {
+        initPharmacy();
+        initTotalCost();
+    };
+</script>
+</body>
+</html>
